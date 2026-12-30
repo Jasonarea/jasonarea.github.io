@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mix Check — Hyeonsun Jung</title>
+<meta name="description" content="Compare a mix against a reference recording in the browser. Loudness-matched spectral comparison reported as EQ suggestions. No upload — audio never leaves the machine.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+KR:wght@400&display=swap">
+<style>
+:root{
+  --bg:#ffffff; --ink:#14171a; --mid:#55606c; --faint:#929ca8;
+  --line:#e7eaee; --tint:#f7f8fb;
+  --eng:#3f4d8a; --mus:#d9683f; --plum:#8a5f91;
+  --eng-wash:#f1f3fb; --mus-wash:#fdf2ee;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#111318; --ink:#e9ecf1; --mid:#9aa3b0; --faint:#6a7380;
+  --line:#242934; --tint:#181b22;
+  --eng:#8c9beb; --mus:#f29368; --plum:#bd91c4;
+  --eng-wash:#191d2c; --mus-wash:#2a1d18; color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#111318; --ink:#e9ecf1; --mid:#9aa3b0; --faint:#6a7380;
+  --line:#242934; --tint:#181b22;
+  --eng:#8c9beb; --mus:#f29368; --plum:#bd91c4;
+  --eng-wash:#191d2c; --mus-wash:#2a1d18; color-scheme:dark;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Inter","Noto Sans KR",system-ui,sans-serif;
+  font-size:15.5px;line-height:1.65;-webkit-font-smoothing:antialiased}
+.sunset{height:4px;background:linear-gradient(90deg,#2b3566 0%,#4a4a86 22%,#8a5f91 44%,#d9683f 72%,#e8a85c 100%)}
+.sheet{max-width:840px;margin:0 auto;
+  padding-left:max(28px,env(safe-area-inset-left,0px));
+  padding-right:max(28px,env(safe-area-inset-right,0px))}
+a{color:var(--mus);text-decoration:none}
+a:hover{text-decoration:underline}
+h1,h2,h3{letter-spacing:-.016em}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="sunset"></div>
+<div class="sheet">
+
+<style>
+header{padding-block:56px 34px}
+header h1{font-size:34px;font-weight:600;margin:0 0 8px}
+header p{color:var(--mid);margin:0 0 6px;max-width:42em}
+header .back{font-size:13.5px;color:var(--mid);display:inline-block;margin-bottom:22px}
+.privacy{display:inline-block;font-size:12.5px;font-weight:500;color:var(--eng);
+  background:var(--eng-wash);border-radius:999px;padding:5px 13px;margin-top:12px}
+</style>
+<header>
+  <a class="back" href="../">← Hyeonsun Jung</a>
+  <h1>Mix Check</h1>
+  <p>Load a mix and a reference recording of the same song. Both are brought to the
+     same loudness, their long-term average spectra are compared, and the difference
+     is reported as frequency-band EQ suggestions.</p>
+  <span class="privacy">Nothing is uploaded — the files are decoded and analysed in this tab</span>
+</header>
+
+<style>
+.pickers{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px}
+@media (max-width:620px){.pickers{grid-template-columns:1fr}}
+.drop{border:1.5px dashed var(--line);border-radius:10px;padding:22px 18px;text-align:center;
+  cursor:pointer;transition:border-color .15s,background .15s;background:var(--tint)}
+.drop:hover,.drop.over{border-color:var(--mus);background:var(--mus-wash)}
+.drop.set{border-style:solid;border-color:var(--mus)}
+.drop .role{font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--faint);display:block;margin-bottom:6px}
+.drop .name{font-size:14.5px;font-weight:500;word-break:break-all}
+.drop .hint{font-size:12.5px;color:var(--faint);margin-top:3px}
+.drop input{display:none}
+.go{width:100%;padding:13px;border:0;border-radius:9px;background:var(--mus);color:#fff;
+  font:600 15px Inter,sans-serif;cursor:pointer;transition:opacity .15s}
+.go:disabled{opacity:.4;cursor:default}
+#status{font-size:13.5px;color:var(--mid);margin-top:12px;min-height:20px}
+#status.err{color:var(--mus);font-weight:500}
+</style>
+<section>
+  <div class="pickers">
+    <label class="drop" id="dropMix">
+      <span class="role">Your mix</span>
+      <span class="name" id="nameMix">Click or drop a file</span>
+      <span class="hint">WAV, MP3, M4A, FLAC</span>
+      <input type="file" id="fileMix" accept="audio/*,.wav,.mp3,.m4a,.flac,.aif,.aiff">
+    </label>
+    <label class="drop" id="dropRef">
+      <span class="role">Reference</span>
+      <span class="name" id="nameRef">Click or drop a file</span>
+      <span class="hint">A produced recording of the same song</span>
+      <input type="file" id="fileRef" accept="audio/*,.wav,.mp3,.m4a,.flac,.aif,.aiff">
+    </label>
+  </div>
+  <button class="go" id="go" disabled>Compare</button>
+  <p id="status"></p>
+</section>
+
+<style>
+#out{padding-bottom:70px}
+.block{margin-top:34px}
+.block > h2{font-size:12px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--mid);margin:0 0 14px;display:flex;align-items:center;gap:8px}
+.block > h2::before{content:"";width:9px;height:9px;border-radius:3px;background:var(--dot,var(--faint))}
+.lufs{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media (max-width:560px){.lufs{grid-template-columns:1fr}}
+.stat{border:1px solid var(--line);border-radius:9px;padding:14px 16px;background:var(--tint)}
+.stat b{display:block;font-size:11px;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--faint);font-weight:600;margin-bottom:3px}
+.stat span{font-family:"JetBrains Mono",monospace;font-size:19px;font-weight:500}
+.stat small{display:block;font-size:12.5px;color:var(--mid);margin-top:2px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:11px;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--faint);font-weight:600;padding:0 10px 8px 0;border-bottom:1px solid var(--line)}
+th.n,td.n{text-align:right;font-family:"JetBrains Mono",monospace}
+td{padding:9px 10px 9px 0;border-bottom:1px solid var(--line)}
+td.band{font-weight:500}
+td.hz{color:var(--faint);font-family:"JetBrains Mono",monospace;font-size:12.5px}
+.verdict{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
+  padding:2px 8px;border-radius:4px}
+.verdict.cut{background:var(--mus-wash);color:var(--mus)}
+.verdict.boost{background:var(--eng-wash);color:var(--eng)}
+.sug{border-left:3px solid var(--plum);background:var(--tint);border-radius:0 8px 8px 0;
+  padding:14px 16px;margin-bottom:11px}
+.sug b{display:block;font-size:15.5px;margin-bottom:2px}
+.sug span{font-size:14px;color:var(--mid)}
+canvas{width:100%;height:auto;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
+.caption{font-size:12.5px;color:var(--faint);margin:8px 0 0}
+.note{font-size:13.5px;color:var(--mid);background:var(--tint);border:1px solid var(--line);
+  border-radius:9px;padding:14px 16px;margin-top:30px}
+.note b{color:var(--ink)}
+</style>
+<div id="out" hidden>
+  <div class="block" style="--dot:var(--eng)">
+    <h2>Loudness</h2>
+    <div class="lufs">
+      <div class="stat"><b>Your mix</b><span id="lMix">—</span><small>before matching</small></div>
+      <div class="stat"><b>Reference</b><span id="lRef">—</span><small>before matching</small></div>
+      <div class="stat"><b>Overall tilt</b><span id="lTilt">—</span><small id="tiltWord">—</small></div>
+    </div>
+  </div>
+
+  <div class="block" style="--dot:var(--plum)">
+    <h2>What to try</h2>
+    <div id="sugs"></div>
+  </div>
+
+  <div class="block" style="--dot:var(--mus)">
+    <h2>Band balance</h2>
+    <table>
+      <thead><tr>
+        <th>Band</th><th>Range</th><th class="n">Raw</th><th class="n">vs tilt</th><th></th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p class="caption"><b>Raw</b> is your mix minus the reference after loudness matching.
+      <b>vs tilt</b> subtracts the median, so one loud band does not make every other band
+      look quiet. Suggestions use the second column.</p>
+  </div>
+
+  <div class="block" style="--dot:var(--faint)">
+    <h2>Spectra</h2>
+    <canvas id="chart" width="1640" height="1080"></canvas>
+    <p class="caption">Long-term average spectrum, loudness-matched. Solid is your mix,
+      dashed is the reference. Analysis stops at 16 kHz: above that a lossy reference has
+      been emptied by its codec, and that is not a mixing decision.</p>
+  </div>
+
+  <p class="note"><b>What this does not measure.</b> Dynamics, stereo width and the
+    instrumentation of the two recordings. If your mix has instruments the reference does
+    not, part of the difference is arrangement rather than mixing. Treat the output as a
+    place to look, not an instruction.</p>
+</div>
+
+<script type="module">
+import { compare, suggestions, decodeToMono48k, BANDS, THRESHOLD_DB, FMAX } from './analysis.js';
+
+const files = { mix: null, ref: null };
+const $ = (id) => document.getElementById(id);
+const status = $('status');
+
+function wire(kind, dropId, inputId, nameId) {
+  const drop = $(dropId), input = $(inputId), name = $(nameId);
+  const take = (f) => {
+    if (!f) return;
+    files[kind] = f;
+    name.textContent = f.name;
+    drop.classList.add('set');
+    $('go').disabled = !(files.mix && files.ref);
+    status.textContent = '';
+    status.className = '';
+  };
+  input.addEventListener('change', (e) => take(e.target.files[0]));
+  ['dragenter', 'dragover'].forEach((ev) =>
+    drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((ev) =>
+    drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', (e) => take(e.dataTransfer.files[0]));
+}
+wire('mix', 'dropMix', 'fileMix', 'nameMix');
+wire('ref', 'dropRef', 'fileRef', 'nameRef');
+
+$('go').addEventListener('click', async () => {
+  $('go').disabled = true;
+  status.className = '';
+  try {
+    status.textContent = 'Decoding…';
+    const mix = await decodeToMono48k(files.mix);
+    const ref = await decodeToMono48k(files.ref);
+    status.textContent = 'Analysing…';
+    await new Promise((r) => setTimeout(r, 20));   // let the label paint
+    render(compare(mix, ref));
+    status.textContent = '';
+  } catch (err) {
+    status.className = 'err';
+    status.textContent = err.message || String(err);
+  }
+  $('go').disabled = false;
+});
+
+function render(result) {
+  const [lm, lr] = result.lufs;
+  $('lMix').textContent = lm.toFixed(1) + ' LUFS';
+  $('lRef').textContent = lr.toFixed(1) + ' LUFS';
+  $('lTilt').textContent = (result.offset >= 0 ? '+' : '') + result.offset.toFixed(1) + ' dB';
+  $('tiltWord').textContent = Math.abs(result.offset) > 0.5
+    ? `your mix reads ${result.offset > 0 ? 'darker' : 'brighter'}`
+    : 'balanced against the reference';
+
+  const sugs = suggestions(result);
+  $('sugs').innerHTML = sugs.length
+    ? sugs.map((b) => {
+        const dir = b.shape > 0 ? 'above' : 'below';
+        const move = b.shape > 0 ? 'Cutting' : 'Boosting';
+        return `<div class="sug"><b>${b.lo}–${b.hi} Hz &nbsp;·&nbsp; ${b.name}</b>
+          <span>Stands ${Math.abs(b.shape).toFixed(1)} dB ${dir} where the rest of this mix
+          sits against the reference. This is ${b.character}. ${move} here is the move to
+          try first.</span></div>`;
+      }).join('')
+    : `<div class="sug"><b>Nothing stands out</b><span>No band differs from the reference
+       by more than ${THRESHOLD_DB} dB once the overall tilt is accounted for.</span></div>`;
+
+  $('rows').innerHTML = BANDS.map(({ name, lo, hi }) => {
+    const d = result.diffs[name], s = result.shape[name];
+    const v = s > THRESHOLD_DB ? '<span class="verdict cut">cut</span>'
+            : s < -THRESHOLD_DB ? '<span class="verdict boost">boost</span>' : '';
+    const f = (x) => (x >= 0 ? '+' : '') + x.toFixed(1);
+    return `<tr><td class="band">${name}</td><td class="hz">${lo}–${hi} Hz</td>
+      <td class="n">${f(d)}</td><td class="n">${f(s)}</td><td>${v}</td></tr>`;
+  }).join('');
+
+  draw(result);
+  $('out').hidden = false;
+  $('out').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+
+function draw(result) {
+  const cv = $('chart'), g = cv.getContext('2d');
+  const W = cv.width, H = cv.height, dpr = 2;
+  const ink = cssVar('--ink'), faint = cssVar('--faint'), line = cssVar('--line');
+  const mus = cssVar('--mus'), eng = cssVar('--eng'), bg = cssVar('--bg');
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+
+  // --- panel 1: spectra ---
+  const p = { l: 110, r: 40, t: 40, b: 70 };
+  const h1 = 520;
+  const x = (f) => p.l + (Math.log10(Math.max(f, 20)) - Math.log10(20)) /
+                   (Math.log10(FMAX) - Math.log10(20)) * (W - p.l - p.r);
+  const dbMin = -140, dbMax = -40;
+  const y = (db) => p.t + (dbMax - Math.min(Math.max(db, dbMin), dbMax)) / (dbMax - dbMin) * h1;
+
+  g.strokeStyle = line; g.lineWidth = 1 * dpr; g.fillStyle = faint;
+  g.font = `${11 * dpr}px "JetBrains Mono", monospace`; g.textAlign = 'center';
+  for (const f of [20, 50, 100, 250, 500, 1000, 2000, 5000, 10000, 16000]) {
+    g.beginPath(); g.moveTo(x(f), p.t); g.lineTo(x(f), p.t + h1); g.stroke();
+    g.fillText(f >= 1000 ? (f / 1000) + 'k' : f, x(f), p.t + h1 + 24 * dpr);
+  }
+  g.textAlign = 'right';
+  for (let db = dbMax; db >= dbMin; db -= 20) {
+    g.beginPath(); g.moveTo(p.l, y(db)); g.lineTo(W - p.r, y(db)); g.stroke();
+    g.fillText(db + ' dB', p.l - 10 * dpr, y(db) + 4 * dpr);
+  }
+
+  const [sMix, sRef] = result.spectra;
+  const series = [[sRef, eng, [10 * dpr, 8 * dpr]], [sMix, mus, []]];
+  for (const [s, color, dash] of series) {
+    g.strokeStyle = color; g.lineWidth = 2.2 * dpr; g.setLineDash(dash);
+    g.beginPath();
+    let started = false;
+    for (let i = 0; i < s.freqs.length; i++) {
+      const f = s.freqs[i];
+      if (f < 20 || f > FMAX) continue;
+      const db = 10 * Math.log10(s.power[i] + 1e-20);
+      const px = x(f), py = y(db);
+      started ? g.lineTo(px, py) : (g.moveTo(px, py), started = true);
+    }
+    g.stroke(); g.setLineDash([]);
+  }
+
+  g.font = `${13 * dpr}px Inter, sans-serif`; g.textAlign = 'left';
+  g.fillStyle = mus; g.fillText('— your mix', p.l + 14 * dpr, p.t + 24 * dpr);
+  g.fillStyle = eng; g.fillText('-- reference', p.l + 150 * dpr, p.t + 24 * dpr);
+
+  // --- panel 2: band deviation ---
+  const t2 = 700, h2 = 260;
+  const bw = (W - p.l - p.r) / BANDS.length;
+  const maxAbs = Math.max(4, ...BANDS.map((b) => Math.abs(result.shape[b.name]))) * 1.15;
+  const yb = (v) => t2 + h2 / 2 - (v / maxAbs) * (h2 / 2);
+
+  g.strokeStyle = line; g.beginPath();
+  g.moveTo(p.l, yb(0)); g.lineTo(W - p.r, yb(0)); g.stroke();
+  g.setLineDash([5 * dpr, 5 * dpr]);
+  for (const t of [THRESHOLD_DB, -THRESHOLD_DB]) {
+    g.beginPath(); g.moveTo(p.l, yb(t)); g.lineTo(W - p.r, yb(t)); g.stroke();
+  }
+  g.setLineDash([]);
+
+  BANDS.forEach((b, i) => {
+    const v = result.shape[b.name];
+    const cx = p.l + bw * i + bw / 2;
+    g.fillStyle = v > THRESHOLD_DB ? mus : v < -THRESHOLD_DB ? eng : faint;
+    const top = Math.min(yb(0), yb(v)), hgt = Math.abs(yb(v) - yb(0));
+    g.fillRect(cx - bw * 0.3, top, bw * 0.6, Math.max(hgt, 2 * dpr));
+    g.fillStyle = faint; g.textAlign = 'center';
+    g.font = `${11 * dpr}px Inter, sans-serif`;
+    g.fillText(b.name, cx, t2 + h2 + 26 * dpr);
+    g.fillStyle = ink; g.font = `${11 * dpr}px "JetBrains Mono", monospace`;
+    g.fillText((v >= 0 ? '+' : '') + v.toFixed(1), cx, v >= 0 ? top - 9 * dpr : top + hgt + 20 * dpr);
+  });
+
+  g.fillStyle = faint; g.textAlign = 'left';
+  g.font = `${12 * dpr}px Inter, sans-serif`;
+  g.fillText('Deviation from the mix\u2019s own tilt (dB)', p.l, t2 - 36);
+}
+</script>
+
+</div>
+</body>
+</html>
