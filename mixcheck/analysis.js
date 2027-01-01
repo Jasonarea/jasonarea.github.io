@@ -254,12 +254,14 @@ export function compare(mix, ref) {
   const diffs = {};
   for (const { name } of BANDS) diffs[name] = lvMix[name] - lvRef[name];
 
-  // Loudness matching fixes the overall level, but it is K-weighted: energy
-  // piled into one band pulls the whole normalization with it, and every other
-  // band then reads as too quiet. A single 350 Hz boost would come out as
-  // "muddy, and also lift six other bands", which is not what an engineer
-  // would say. Subtracting the median isolates the shape of the imbalance,
-  // and the median itself is reported as the overall level offset. Not a "tilt":
+  // Loudness matching applies a single gain to the whole file, so energy added in
+  // one band raises the measured loudness and the compensating gain lowers every
+  // other band. A single 350 Hz boost would come out as "muddy, and also lift six
+  // other bands", which is not what an engineer would say. Subtracting the median
+  // isolates the shape of the imbalance, and the median is reported as the offset.
+  // Verified against plain broadband RMS matching: the same spurious bands appear,
+  // so K-weighting changes the size of the shift (and reverses its sign below
+  // ~100 Hz) but is not what causes it. Not a "tilt":
   // in audio that word means a low-to-high slope, and this is a constant offset.
   const offset = median(Object.values(diffs));
   const shape = {};
