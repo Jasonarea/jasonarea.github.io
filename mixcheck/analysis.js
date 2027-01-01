@@ -259,7 +259,8 @@ export function compare(mix, ref) {
   // band then reads as too quiet. A single 350 Hz boost would come out as
   // "muddy, and also lift six other bands", which is not what an engineer
   // would say. Subtracting the median isolates the shape of the imbalance,
-  // and the median itself is reported as the overall tilt.
+  // and the median itself is reported as the overall level offset. Not a "tilt":
+  // in audio that word means a low-to-high slope, and this is a constant offset.
   const offset = median(Object.values(diffs));
   const shape = {};
   for (const { name } of BANDS) shape[name] = diffs[name] - offset;

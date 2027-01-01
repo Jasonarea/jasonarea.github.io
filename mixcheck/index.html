@@ -142,7 +142,7 @@ canvas{width:100%;height:auto;border:1px solid var(--line);border-radius:9px;bac
     <div class="lufs">
       <div class="stat"><b>Your mix</b><span id="lMix">—</span><small>before matching</small></div>
       <div class="stat"><b>Reference</b><span id="lRef">—</span><small>before matching</small></div>
-      <div class="stat"><b>Overall tilt</b><span id="lTilt">—</span><small id="tiltWord">—</small></div>
+      <div class="stat"><b>Level offset</b><span id="lOffset">—</span><small id="offsetNote">—</small></div>
     </div>
   </div>
 
@@ -155,12 +155,12 @@ canvas{width:100%;height:auto;border:1px solid var(--line);border-radius:9px;bac
     <h2>Band balance</h2>
     <table>
       <thead><tr>
-        <th>Band</th><th>Range</th><th class="n">Raw</th><th class="n">vs tilt</th><th></th>
+        <th>Band</th><th>Range</th><th class="n">Raw</th><th class="n">vs offset</th><th></th>
       </tr></thead>
       <tbody id="rows"></tbody>
     </table>
     <p class="caption"><b>Raw</b> is your mix minus the reference after loudness matching.
-      <b>vs tilt</b> subtracts the median, so one loud band does not make every other band
+      <b>vs offset</b> subtracts the median, so one loud band does not make every other band
       look quiet. Suggestions use the second column.</p>
   </div>
 
@@ -228,10 +228,10 @@ function render(result) {
   const [lm, lr] = result.lufs;
   $('lMix').textContent = lm.toFixed(1) + ' LUFS';
   $('lRef').textContent = lr.toFixed(1) + ' LUFS';
-  $('lTilt').textContent = (result.offset >= 0 ? '+' : '') + result.offset.toFixed(1) + ' dB';
-  $('tiltWord').textContent = Math.abs(result.offset) > 0.5
-    ? `your mix reads ${result.offset > 0 ? 'darker' : 'brighter'}`
-    : 'balanced against the reference';
+  $('lOffset').textContent = (result.offset >= 0 ? '+' : '') + result.offset.toFixed(1) + ' dB';
+  $('offsetNote').textContent = Math.abs(result.offset) > 0.5
+    ? `the band set sits ${result.offset > 0 ? 'above' : 'below'} the reference`
+    : 'already close to the reference';
 
   const sugs = suggestions(result);
   $('sugs').innerHTML = sugs.length
@@ -244,7 +244,7 @@ function render(result) {
           try first.</span></div>`;
       }).join('')
     : `<div class="sug"><b>Nothing stands out</b><span>No band differs from the reference
-       by more than ${THRESHOLD_DB} dB once the overall tilt is accounted for.</span></div>`;
+       by more than ${THRESHOLD_DB} dB once the overall level offset is accounted for.</span></div>`;
 
   $('rows').innerHTML = BANDS.map(({ name, lo, hi }) => {
     const d = result.diffs[name], s = result.shape[name];
@@ -339,7 +339,7 @@ function draw(result) {
 
   g.fillStyle = faint; g.textAlign = 'left';
   g.font = `${12 * dpr}px Inter, sans-serif`;
-  g.fillText('Deviation from the mix\u2019s own tilt (dB)', p.l, t2 - 36);
+  g.fillText('Deviation from the overall level offset (dB)', p.l, t2 - 36);
 }
 </script>
 
